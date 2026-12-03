@@ -10,6 +10,16 @@ Every release has a **Security** heading listing the vulnerabilities fixed in it
 
 - None.
 
+## [1.2.87] - 2026-12-03
+
+### Added
+
+- `Grid` column setting `SecondaryColumn`: a second value shown on its own line under the column's value, in the same cell, with its name in brackets under the header. It takes the usual column keys (`field` and `type` required, plus `name`, `link`/`linkfield`, `DateFormat`, `function`, `sortstring`, `seek`, ...) and can be sorted, and seek paged, on its own. Secondary values are wrapped in `.secondarycolumn` (muted, slightly smaller; any project CSS rule overrides it), and grids that use one get top-aligned headers. Totals are not shown for secondary values.
+
+### Security
+
+- None.
+
 ## [1.2.86] - 2026-10-31
 
 A security hardening release across the library. No CVE has been assigned to any item. Read **Changed** before upgrading: several behaviours are now stricter.
@@ -118,7 +128,8 @@ A security hardening release across the library. No CVE has been assigned to any
 
 Releases before 1.2.82 are listed as tags on [GitHub](https://github.com/TrueArrowSoftware/TASLibPHP/tags).
 
-[Unreleased]: https://github.com/TrueArrowSoftware/TASLibPHP/compare/1.2.86...HEAD
+[Unreleased]: https://github.com/TrueArrowSoftware/TASLibPHP/compare/1.2.87...HEAD
+[1.2.87]: https://github.com/TrueArrowSoftware/TASLibPHP/compare/1.2.86...1.2.87
 [1.2.86]: https://github.com/TrueArrowSoftware/TASLibPHP/compare/1.2.85...1.2.86
 [1.2.85]: https://github.com/TrueArrowSoftware/TASLibPHP/compare/1.2.84...1.2.85
 [1.2.84]: https://github.com/TrueArrowSoftware/TASLibPHP/compare/1.2.83...1.2.84

@@ -6,7 +6,7 @@
 
 **TASLibPHP** (True Arrow Software Library for PHP) is a lightweight toolkit for building PHP web applications quickly, without the weight of a full framework. It gives you database access, data grids, validation, file handling, templating, email and async helpers under a single `TAS\Core` namespace.
 
-**Current version:** `1.2.86`
+**Current version:** `1.2.87`
 
 ---
 
@@ -22,7 +22,7 @@
   - [Grid Header Filters](#grid-header-filters)
   - [Parallel Queries](#parallel-queries)
 - [Configuration](#configuration)
-- [What's New in 1.2.86](#whats-new-in-1286)
+- [What's New in 1.2.87](#whats-new-in-1287)
 - [Running Tests](#running-tests)
 - [Contributing](#contributing)
 - [Security](#security)
@@ -62,7 +62,7 @@ composer require truearrowsoftware/taslib
 To pin this release:
 
 ```bash
-composer require truearrowsoftware/taslib:1.2.86
+composer require truearrowsoftware/taslib:1.2.87
 ```
 
 ## Quick Start
@@ -197,7 +197,11 @@ Key settings in `configure.php` / `configure.local.php`:
 
 A reference database schema is available in [`database/db.sql`](database/db.sql).
 
-## What's New in 1.2.86
+## What's New in 1.2.87
+
+- **Grid secondary column:** give a `Grid` column a `'SecondaryColumn' => ['field' => 'Email', 'name' => 'Email', 'type' => 'string']` to show a second value under it in the same cell. It sorts on its own and is styled by the `.secondarycolumn` CSS class. See [Data grids](docs/Home.md#data-grids).
+
+### 1.2.86
 
 A security release. **Upgrade, and read the "Changed" list in the [changelog](CHANGELOG.md#1286---2026-10-31) first: a few behaviours are stricter.**
 

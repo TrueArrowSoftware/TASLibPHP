@@ -2,7 +2,7 @@
 
 **TASLibPHP** is a lightweight PHP library for building web applications quickly, without the weight of a full framework. Everything lives under one namespace, `TAS\Core`.
 
-Current version: **1.2.86** | Requires: **PHP >= 8.2** | License: [MIT](../LICENSE)
+Current version: **1.2.87** | Requires: **PHP >= 8.2** | License: [MIT](../LICENSE)
 
 | Page | What is in it |
 |---|---|
@@ -334,8 +334,18 @@ echo (new Grid($options, $query))->Render();
 | `html` | Keep this column's text raw when `Config::$EscapeOutput` is on, see [Output escaping](#output-escaping) |
 | `filter` | A [filter object](#grid-header-filters) for this column |
 | `seek` | SQL expression for [seek paging](#seek-paging) |
+| `SecondaryColumn` | A second value shown under this one in the same cell. An array of column keys (needs `field` and `type`; `name`, `link`/`linkfield`, `DateFormat`, `function`, `sortstring`, `seek` work as above). Its header shows `(name)` under the column's name and sorts by `field`. No total is shown for it. |
 
-Sorting is safe to expose: the `ob` (column) and `d` (`asc`/`desc`) request parameters, and any value kept in the session, are used only if they name a column the grid offers (a key or `sortstring` of `fields`, the default column, or an `orderby` entry). Anything else falls back to the default sort.
+```php
+$options['fields']['FullName'] = [
+    'name' => 'Name', 'type' => 'string',
+    'SecondaryColumn' => ['field' => 'Email', 'name' => 'Email', 'type' => 'string'],
+];
+```
+
+Secondary values are wrapped in `<div class="secondarycolumn">` (muted and 1px smaller by default; any `.secondarycolumn` rule in your CSS wins), and a grid that has one top-aligns its header cells.
+
+Sorting is safe to expose: the `ob` (column) and `d` (`asc`/`desc`) request parameters, and any value kept in the session, are used only if they name a column the grid offers (a key or `sortstring` of `fields` or of a `SecondaryColumn`, the default column, or an `orderby` entry). Anything else falls back to the default sort.
 
 Rendering goes through `Grid::$UI`, a `UI\IGridUI`. It defaults to `UI\GridBootstrap`; assign your own implementation to change the markup.
 

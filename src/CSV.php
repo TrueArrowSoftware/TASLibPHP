@@ -11,7 +11,7 @@ class CSV
     /**
      * Write one CSV row: real CSV quoting (a " or , inside a value no longer breaks the row), and a text cell
      * starting with = + - @ tab or CR gets a leading ' so Excel/Calc show it instead of running it as a formula.
-     * Numbers like -5 or +5 are left alone; text such as "+91 98765" is not a number and gets the '.
+     * Numbers like -5 or +91 98765 are left alone.
      *
      * @param resource $fh
      */

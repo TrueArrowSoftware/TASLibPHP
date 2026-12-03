@@ -123,6 +123,7 @@ class Grid
         $params = array_values((array) ($this->QueryOptions['params'] ?? []));
         $this->QueryOptions['defaultorderby'] ??= '';
         $this->QueryOptions['defaultsortdirection'] ??= '';
+        $sortFields = $this->SortFields();
 
         // ob and d go straight into the order by, so only accept a known column and asc/desc,
         // from the URL and from the session (which an older version may have filled with anything).
@@ -130,7 +131,7 @@ class Grid
             $this->Options['gridid'] . $this->Options['tagname'],
             (string) $this->QueryOptions['defaultorderby'],
             (string) $this->QueryOptions['defaultsortdirection'],
-            $this->Options['fields'],
+            $sortFields,
             (array) ($this->QueryOptions['orderby'] ?? []),
             'ob',
             'd'
@@ -165,7 +166,7 @@ class Grid
         $seekRequested = (!isset($this->Options['allowpaging']) || false !== $this->Options['allowpaging']) && 'seek' === ($this->Options['pagingmode'] ?? 'offset');
         $seekWhyNot = null;
         if ($seekRequested) {
-            $seek = $this->BuildSeek((string) $orderby, (string) $orderdirection, $seekWhyNot);
+            $seek = $this->BuildSeek((string) $orderby, (string) $orderdirection, $seekWhyNot, $sortFields);
         }
 
         if (isset($this->Options['allowpaging']) && false === $this->Options['allowpaging']) {
@@ -277,6 +278,14 @@ class Grid
         $recordText = str_replace('{totalrecord}', $TotalRecordCount, $recordText);
 
         $listing .= self::$UI->GetBeforeTable();
+        if (count($sortFields) > count($this->Options['fields'])) {
+            // :where() has no specificity, so any .secondarycolumn rule in the project's CSS wins.
+            // Headers top aligned, else a column with a secondary line pushes the other labels down (Bootstrap aligns bottom).
+            // [id] beats Bootstrap's ".table thead th"; only this grid's table, the id is cut to CSS-safe characters.
+            $cssId = preg_replace('/[^\w-]/', '', (string) ($this->Options['tablename'] ?? 'usergrid'));
+            $listing .= '<style>:where(.secondarycolumn){color:#6c757d;font-size:calc(1em - 1px);}'
+                . '[id="' . $cssId . '"]>thead>tr>th{vertical-align:top;}</style>';
+        }
 
         if ($this->Options['showtotalrecord']) {
             $listing .= '<h6>' . $recordText . ' </h6>';
@@ -303,16 +312,22 @@ class Grid
         }
         reset($this->Options['fields']);
 
-        foreach ($this->Options['fields'] as $field => $val) {
+        $allowSorting = !(isset($this->Options['allowsorting']) && false === $this->Options['allowsorting']);
+        $headerText = function ($field, $val) use ($orderby, $orderdirection, $page, $allowSorting) {
+            $Text = (isset($val['icon']) ? $val['icon'] . ' ' : '') . $val['name'];
+            if (!$allowSorting) {
+                return $Text;
+            }
             $sorticon = '';
             if ($orderby == $field || (isset($val['sortstring']) && $orderby == $val['sortstring'])) {
                 $sorticon = '<a class="' . self::$UI->GetCssClassForSortingIcon() . '" href="' . HTML::Encode($page . '&ob=' . $field) . '">
                     <i class="fas ' . (('asc' == strtolower($orderdirection)) ? 'fa-sort-alpha-up' : 'fa-sort-alpha-down') . '"></i></a>';
             }
 
-            $Text = (isset($val['icon']) ? $val['icon'] . ' ' : '') . $val['name'];
-            $Label = $val['label'] ?? $val['name'];
+            return '<a href="' . HTML::Encode($page . '&ob=' . $field) . '" title="Sort by ' . HTML::Encode($val['label'] ?? $val['name']) . '">' . $Text . '</a>' . $sorticon;
+        };
 
+        foreach ($this->Options['fields'] as $field => $val) {
             switch ($val['type']) {
                 case 'longstring':
                     $count = count($this->Options['fields']);
@@ -342,11 +357,11 @@ class Grid
 
                     break;
             }
-            if (isset($this->Options['allowsorting']) && false === $this->Options['allowsorting']) {
-                $listing .= $Text;
-            } else {
-                $listing .= '<a href="' . HTML::Encode($page . '&ob=' . $field) . '" title="Sort by ' . HTML::Encode($Label) . '">' . $Text . '</a>' . $sorticon . '</th>';
+            $listing .= $headerText($field, $val);
+            if ($sec = self::Secondary($val)) {
+                $listing .= '<div class="secondarycolumn secondarycolumn-header">' . $headerText($sec['field'], ['name' => '(' . $sec['name'] . ')'] + $sec) . '</div>';
             }
+            $listing .= '</th>';
             ++$totalfield;
         }
 
@@ -450,10 +465,12 @@ class Grid
 
                     if ($fc['hasLink']) {
                         $linkColumn = str_replace('{1}', (string) $row[$fc['linkfield']], $fc['link']);
-                        $rowHtml .= '<td class="' . $cssClass . '"><a href="' . HTML::Url($linkColumn) . '">' . $fielddata . '</a></td>';
-                    } else {
-                        $rowHtml .= '<td class="' . $cssClass . '">' . $fielddata . '</td>';
+                        $fielddata = '<a href="' . HTML::Url($linkColumn) . '">' . $fielddata . '</a>';
                     }
+                    if ($sec = self::Secondary($fc['val'])) {
+                        $fielddata .= $this->SecondaryCell($sec, $row);
+                    }
+                    $rowHtml .= '<td class="' . $cssClass . '">' . $fielddata . '</td>';
                 }
 
                 if (!$RemoveFieldOption) {
@@ -681,9 +698,52 @@ class Grid
     }
 
     /**
+     * A column's 'SecondaryColumn' (shown under it in the same cell), or null. Needs a 'field' and a 'type'.
+     */
+    private static function Secondary(array $val): ?array
+    {
+        $sec = $val['SecondaryColumn'] ?? null;
+
+        return (is_array($sec) && isset($sec['field'], $sec['type']) && '' !== (string) $sec['field']) ? $sec + ['name' => ''] : null;
+    }
+
+    /**
+     * Grid fields plus every secondary column under its own 'field' key, so it can be sorted (and seek paged) on its own.
+     */
+    private function SortFields(): array
+    {
+        $fields = $this->Options['fields'];
+        foreach ($this->Options['fields'] as $val) {
+            if (is_array($val) && ($sec = self::Secondary($val))) {
+                $fields += [(string) $sec['field'] => $sec];
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Secondary value as its own line; empty value adds nothing. Its totals are not shown (no footer cell of its own).
+     */
+    private function SecondaryCell(array $sec, array $row): string
+    {
+        $noTotal = [];
+        $out = $this->ProcessColumnData($sec['field'], $sec, $row, $noTotal);
+        $data = (string) ($out['fielddata'] ?? '');
+        if ('' === $data) {
+            return '';
+        }
+        if (isset($sec['link'])) {
+            $data = '<a href="' . HTML::Url(str_replace('{1}', (string) ($row[$sec['linkfield'] ?? ''] ?? ''), $sec['link'])) . '">' . $data . '</a>';
+        }
+
+        return '<div class="secondarycolumn ' . $out['cssClass'] . '">' . $data . '</div>';
+    }
+
+    /**
      * Seek paging is only used for a plain "basicquery + where" shape, anything else pages by offset.
      */
-    private function BuildSeek(string $orderby, string $direction, ?string &$whyNot = null): ?KeysetPager
+    private function BuildSeek(string $orderby, string $direction, ?string &$whyNot = null, ?array $fields = null): ?KeysetPager
     {
         if (!empty($this->Options['noorderby']) || !empty($this->QueryOptions['noorderby'])) {
             $whyNot = "'noorderby' is set";
@@ -708,7 +768,7 @@ class Grid
 
         $extra = is_array($this->QueryOptions['orderby'] ?? null) ? $this->QueryOptions['orderby'] : [];
         $indexField = (string) ($this->QueryOptions['indexfield'] ?? '');
-        $seek = KeysetPager::Build($orderby, $direction, $extra, $this->Options['fields'], $indexField, (string) ($this->QueryOptions['indexexpr'] ?? ''));
+        $seek = KeysetPager::Build($orderby, $direction, $extra, $fields ?? $this->Options['fields'], $indexField, (string) ($this->QueryOptions['indexexpr'] ?? ''));
         if (null === $seek) {
             $whyNot = ('' === $indexField)
                 ? "'indexfield' is empty"
